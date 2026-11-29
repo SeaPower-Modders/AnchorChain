@@ -4,6 +4,11 @@
 
 ## Unreleased
 
+Anchor Chain 1.3.2 gives the Keel switch offer a "Don't show this again" button that dismisses the notice and saves the preference for future launches.
+The GitHub release reuses the v1.3.0 preloader archive. The opt-out button was verified in Sea Power 0.9.3-261116 with that preloader.
+
+## 1.3.1
+
 Anchor Chain 1.3.1 temporarily disables the Keel migration notice while mouse input reports are investigated.
 
 ## Build and release automation

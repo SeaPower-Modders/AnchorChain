@@ -46,18 +46,31 @@ jobs:
       - name: Package release assets
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/V')
         run: |
-          $bepInEx = Get-Content .github/bepinex.json -Raw | ConvertFrom-Json
-          $archive = Join-Path $env:RUNNER_TEMP 'BepInEx.zip'
-          Invoke-WebRequest -Uri $bepInEx.url -OutFile $archive
-          $package = Join-Path $env:RUNNER_TEMP 'ac-preloader'
-          Expand-Archive -LiteralPath $archive -DestinationPath $package
-          $plugins = Join-Path $package 'BepInEx/plugins'
-          New-Item -ItemType Directory -Path $plugins -Force | Out-Null
-          $preloader = 'AnchorChain.Preloader/bin/Release/netstandard2.1/AnchorChain.Preloader.dll'
-          $loader = 'AnchorChain/bin/Release/netstandard2.1/AnchorChain.dll'
-          Copy-Item -LiteralPath $preloader -Destination $plugins
+          [xml]$project = Get-Content AnchorChain/AnchorChain.csproj
           $artifacts = (New-Item -ItemType Directory -Path artifacts -Force).FullName
-          [System.IO.Compression.ZipFile]::CreateFromDirectory($package, (Join-Path $artifacts 'ACPreloader.zip'))
+          $preloaderZip = Join-Path $artifacts 'ACPreloader.zip'
+          $package = Join-Path $env:RUNNER_TEMP 'ac-preloader'
+          $loader = 'AnchorChain/bin/Release/netstandard2.1/AnchorChain.dll'
+
+          if ($project.Project.PropertyGroup.Version -eq '1.3.2') {
+            Invoke-WebRequest -Uri 'https://github.com/SeaPower-Modders/AnchorChain/releases/download/V1.3.0/ACPreloader.zip' -OutFile $preloaderZip
+            if ((Get-FileHash -LiteralPath $preloaderZip).Hash -ne '1DF8B533A930BEE74052BB5ADF28E930005E84CEFE75AD1C5B610AABAE6A399B') {
+              throw 'Unexpected SHA-256 for the published v1.3.0 preloader archive.'
+            }
+            Expand-Archive -LiteralPath $preloaderZip -DestinationPath $package
+            $preloader = Join-Path $package 'BepInEx/plugins/AnchorChain.Preloader.dll'
+          } else {
+            $bepInEx = Get-Content .github/bepinex.json -Raw | ConvertFrom-Json
+            $archive = Join-Path $env:RUNNER_TEMP 'BepInEx.zip'
+            Invoke-WebRequest -Uri $bepInEx.url -OutFile $archive
+            Expand-Archive -LiteralPath $archive -DestinationPath $package
+            $plugins = Join-Path $package 'BepInEx/plugins'
+            New-Item -ItemType Directory -Path $plugins -Force | Out-Null
+            $preloader = 'AnchorChain.Preloader/bin/Release/netstandard2.1/AnchorChain.Preloader.dll'
+            Copy-Item -LiteralPath $preloader -Destination $plugins
+            [System.IO.Compression.ZipFile]::CreateFromDirectory($package, $preloaderZip)
+          }
+
           Compress-Archive -LiteralPath $loader, $preloader -DestinationPath (Join-Path $artifacts 'dev.zip')
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
